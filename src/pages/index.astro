@@ -4,6 +4,8 @@ import PixelName from '../components/PixelName.astro';
 import {
   person, focus, featured, perception, more, contributions, journey, recognition, stack, asOf,
 } from '../data/site';
+import { places, pins, intro } from '../data/world';
+import '../styles/world.css';
 
 const nav = [
   ['about', 'About'],
@@ -27,8 +29,72 @@ const nav = [
       <nav aria-label="Sections">
         {nav.map(([id, label]) => <a href={`#${id}`}>{label}</a>)}
       </nav>
+      <button class="mode-toggle" id="mode-toggle" type="button" hidden>3D world</button>
     </div>
   </header>
+
+  <div id="world">
+    <canvas id="world-canvas" aria-hidden="true" tabindex="-1"></canvas>
+    <div id="world-boot"><b>Arisudan TH.</b><span>Building a small world…</span></div>
+    <div id="world-pills"></div>
+    <div class="w-top">
+      <button class="w-btn" id="w-passport" type="button">Passport</button>
+      <span class="grow"></span>
+      <button class="w-btn" id="w-sound" type="button" aria-pressed="true">Sound on</button>
+      <button class="w-btn round" id="w-help-btn" type="button" aria-label="How to explore">?</button>
+      <button class="w-btn" id="w-plain" type="button">Plain page</button>
+    </div>
+    <section id="w-title" aria-label="Introduction">
+      <h1 class="name"></h1><p class="role"></p><p class="line"></p>
+      <button id="w-start" type="button">Start</button>
+    </section>
+    <p id="w-hint" role="status"></p>
+    <p id="w-prompt"></p>
+    <div id="w-ride" role="status"><span>Riding to <b></b></span><button id="w-skip" type="button">Skip Esc</button></div>
+    <div id="w-pilot" aria-label="Drone telemetry">
+      <span><small>ALT m</small><b class="p-alt">0.0</b></span><span><small>SPD m/s</small><b class="p-spd">0.0</b></span>
+      <span><small>BAT %</small><b class="p-bat">100</b></span><span><small>HDG</small><b class="p-hdg">000</b></span>
+    </div>
+    <section id="w-card" class="sheet" role="dialog" aria-label="Details">
+      <button class="c-close" type="button" data-close aria-label="Close">×</button>
+      <p class="c-kicker"></p><h2 class="c-title"></h2><p class="c-text"></p><p class="c-stamp" hidden></p>
+      <ul class="c-tags"></ul><div class="c-links"></div>
+    </section>
+    <section id="w-passport-modal" class="sheet center" role="dialog" aria-label="Passport">
+      <button class="close" type="button" data-close aria-label="Close">×</button>
+      <h2>Passport</h2><div class="pp-grid"></div><p class="pp-note"></p>
+    </section>
+    <section id="w-help" class="sheet center" role="dialog" aria-label="How to explore">
+      <button class="close" type="button" data-close aria-label="Close">×</button>
+      <h2>How to explore</h2>
+      <dl>
+        <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows</dt><dd>Walk. Click anywhere to go there.</dd>
+        <dt><kbd>Shift</kbd></dt><dd>Hold to skate</dd>
+        <dt><kbd>Space</kbd></dt><dd>Jump</dd>
+        <dt><kbd>E</kbd></dt><dd>Fly the drone, read a postcard, open my work, feed the pigeons, pick up and throw the ball</dd>
+        <dt><kbd>F</kbd></dt><dd>Sit on a bench, stand up</dd>
+        <dt>Drag · scroll</dt><dd>Look around · zoom</dd>
+        <dt>Drone</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, <kbd>Space</kbd> up, <kbd>Shift</kbd> down, <kbd>Q</kbd><kbd>E</kbd> turn, <kbd>Esc</kbd> land</dd>
+      </dl>
+      <p>Red pins are my work and postcards are the places I have been. Read all of them to fill your passport.</p>
+    </section>
+    <div id="w-touch">
+      <div class="joy" aria-label="Move"><i></i></div>
+      <div class="btns">
+        <button class="walk-only" data-code="Space" type="button">Jump</button>
+        <button class="walk-only" data-code="ShiftLeft" data-toggle="1" type="button">Skate</button>
+        <button class="walk-only" data-code="KeyE" type="button">Action</button>
+        <button class="walk-only" data-code="KeyF" type="button">Sit</button>
+        <button class="pilot-only" data-code="Space" type="button">Up</button>
+        <button class="pilot-only" data-code="ShiftLeft" type="button">Down</button>
+        <button class="pilot-only" data-code="KeyQ" type="button">Turn L</button>
+        <button class="pilot-only" data-code="KeyE" type="button">Turn R</button>
+        <button class="pilot-only" data-code="KeyF" type="button">Land</button>
+      </div>
+    </div>
+    <p id="w-live" class="sr-only" aria-live="polite"></p>
+  </div>
+  <script type="application/json" id="world-data" set:html={JSON.stringify({ places, pins, intro })} />
 
   <main id="main">
     <section class="hero" id="top">
@@ -240,6 +306,42 @@ const nav = [
       };
       step();
       setInterval(() => { if (!document.hidden) step(); }, 1400);
+    }
+
+    // The 3D world: loaded only when the device and the visitor allow it. Otherwise this page is the site.
+    const params = new URLSearchParams(location.search);
+    const saved = localStorage.getItem('world3d');
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    const canGL = (() => {
+      try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
+    })();
+    const toggle = document.getElementById('mode-toggle') as HTMLButtonElement | null;
+    const wantsOn = params.get('3d') === '1' || saved === 'on' || params.has('still');
+    const wantsOff = params.get('3d') === '0' || saved === 'off';
+    const lowPower = reduce || !!conn?.saveData;
+    const setMode = (v: 'on' | 'off') => { localStorage.setItem('world3d', v); location.href = location.pathname; };
+    if (canGL) {
+      if (toggle) { toggle.hidden = false; toggle.addEventListener('click', () => setMode('on')); }
+      document.getElementById('w-plain')?.addEventListener('click', () => setMode('off'));
+      if (!wantsOff && (wantsOn || !lowPower)) {
+        document.documentElement.classList.add('world-on');
+        const data = JSON.parse(document.getElementById('world-data')!.textContent!);
+        import('../world/game')
+          .then(({ start }) => {
+            const still = params.has('still');
+            const n = (k: string) => (params.has(k) ? Number(params.get(k)) : undefined);
+            start(document.getElementById('world-canvas') as HTMLCanvasElement, data, still
+              ? {
+                  still: true, at: n('at'), intro: params.has('intro') ? true : undefined, pilot: params.has('pilot'),
+                  card: params.get('card') ?? undefined, skate: params.has('skate'), sit: params.has('sit'), dusk: params.has('dusk') ? Number(params.get('dusk')) : undefined,
+                }
+              : {});
+            document.getElementById('world')!.classList.add('ready');
+            if (still) document.getElementById('world-boot')?.remove();
+            else setTimeout(() => document.getElementById('world-boot')?.remove(), 900);
+          })
+          .catch(() => document.documentElement.classList.remove('world-on'));
+      }
     }
   </script>
 </Base>

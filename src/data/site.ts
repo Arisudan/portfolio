@@ -141,8 +141,8 @@ export const contributions = [
     repo: 'vishwagw/KOMPAS-GCS',
     id: '#40 to #43',
     title: 'Lint in CI, remove unused dependencies, real test assertions, --version flag',
-    note: 'Four stacked pull requests for four open issues. Also documented why the repository CI was already failing on a new runner image.',
-    status: 'Open',
+    note: 'Four pull requests for four open issues, all merged by the maintainer. Also documented why the repository CI was already failing on a new runner image.',
+    status: 'Merged',
     href: 'https://github.com/vishwagw/KOMPAS-GCS/pulls?q=is%3Apr+author%3AArisudan',
   },
 ];
@@ -195,4 +195,4 @@ export const stack: { group: string; items: string[] }[] = [
   { group: 'Tools', items: ['Linux', 'Docker', 'Git', 'CMake', 'MATLAB'] },
 ];
 
-export const asOf = '18 Dec 2026';
+export const asOf = '19 Dec 2026';
